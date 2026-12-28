@@ -166,6 +166,39 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         res.set_content(out + "]", "application/json");
     });
 
+    svr.Post(R"(/v1/voices/([^/]+)/rename)", [&, sr, spf, dir](const httplib::Request & req, httplib::Response & res) {
+        const std::string id = req.matches[1];
+        const std::string name = field(req, "name", "");
+        if (!valid_voice_name(name))
+            return fail(res, 400, "name can only use letters, digits, dash and underscore, up to 64 characters");
+
+        std::lock_guard<std::mutex> vg(m_mutex);
+        auto it = m_voices.find(id);
+        if (it == m_voices.end()) return fail(res, 404, "unknown voice_id");
+        if (id == name) {
+            res.set_content(voice_json(id, it->second, sr, spf), "application/json");
+            return;
+        }
+        if (m_voices.count(name)) return fail(res, 409, "voice name already exists");
+
+        const auto target = std::filesystem::path(dir) / (name + ".breeze");
+        std::error_code ec;
+        const bool target_exists = std::filesystem::exists(target, ec);
+        if (ec) return fail(res, 500, "could not check the voice file");
+        if (target_exists) return fail(res, 409, "voice name already exists");
+        if (it->second.saved) {
+            std::filesystem::rename(std::filesystem::path(dir) / (id + ".breeze"), target, ec);
+            if (ec) return fail(res, 500, "could not rename the voice file");
+        }
+
+        auto node = m_voices.extract(it);
+        node.key() = name;
+        auto inserted = m_voices.insert(std::move(node));
+        auto order = std::find(m_order.begin(), m_order.end(), id);
+        if (order != m_order.end()) *order = name;
+        res.set_content(voice_json(name, inserted.position->second, sr, spf), "application/json");
+    });
+
     svr.Delete(R"(/v1/voices/(.+))", [&, dir](const httplib::Request & req, httplib::Response & res) {
         const std::string id = req.matches[1];
         std::lock_guard<std::mutex> vg(m_mutex);

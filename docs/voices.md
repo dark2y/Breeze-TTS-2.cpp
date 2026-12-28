@@ -101,6 +101,19 @@ This one does not load the model, so it returns immediately.
 [{"id":"harbour","frames":67,"seconds":5.36,"encode_ms":0,"saved":true,"ref_text":"..."}]
 ```
 
+`POST /v1/voices/<id>/rename` accepts a form field named `name` and returns the
+updated voice object. Names may contain up to 64 letters, digits, dashes or
+underscores. For example:
+
+```sh
+curl -X POST -F 'name=new_name' 'http://localhost:8080/v1/voices/harbour/rename?token=YOUR_TOKEN'
+```
+
+Saved voices are renamed on disk; memory-only voices remain memory-only. The old
+ID stops working after a rename. An existing name returns HTTP 409, an invalid
+name returns 400, an unknown ID returns 404, and a filesystem error returns 500
+without changing the cached voice.
+
 `DELETE /v1/voices/<id>` removes a voice from memory and deletes its `.breeze`
 file if it was saved. It answers with `{"deleted":"harbour","file_kept":false}`.
 If the file cannot be deleted, the server returns an error and keeps the voice

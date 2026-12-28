@@ -87,7 +87,7 @@ static std::vector<std::string> drain(std::string & buf, int budget, bool force)
         const size_t sp = buf.rfind(' ');
         if (sp != std::string::npos) cut = sp + 1;
     }
-    if (force && !cut) cut = buf.size();
+    if (force) cut = buf.size();
     if (!cut) return out;
 
     std::string ready = buf.substr(0, cut);
@@ -163,6 +163,7 @@ static void speaker(WsConn & conn, Session & s, std::mutex & gpu) {
         if (!ok && !conn.alive()) return;
 
         std::lock_guard<std::mutex> lock(s.mu);
+        s.speaking = false;
         if (s.queue.empty() && s.ending) {
             s.ending = false;
             event(conn, "done");
@@ -236,7 +237,13 @@ void ws_connection(WsConn & conn, BreezeModel & model, MimiCodec & codec, VoiceS
             // long one makes the model skip sentences later, so it stays near a normal clip length
             const int budget = s.gen.needs_anchor() && s.queue.empty() ? 200 : s.budget;
             for (std::string & p : drain(s.buffer, budget, force)) s.queue.push_back(p);
-            if (type == "end") s.ending = true;
+            if (type == "end") {
+                s.ending = true;
+                if (s.queue.empty() && !s.speaking) {
+                    s.ending = false;
+                    event(conn, "done");
+                }
+            }
             lock.unlock();
             s.cv.notify_one();
         } else if (type == "cancel") {

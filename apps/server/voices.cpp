@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <algorithm>
 
 namespace breeze {
@@ -123,20 +124,20 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         v.codes = codec.encode(pcm, v.frames);
         v.encode_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 
-        if (!name.empty()) {
-            Voice out;
-            out.name = name;
-            out.text = text;
-            out.codes = v.codes;
-            out.frames = v.frames;
-            out.n_codebooks = model.cfg.num_codebooks;
-            out.sample_rate = sr;
-            if (!save_voice(dir + "/" + name + ".breeze", out))
-                return fail(res, 500, "could not write the voice file");
-            v.saved = true;
-        }
         {
             std::lock_guard<std::mutex> vg(m_mutex);
+            if (!name.empty()) {
+                Voice out;
+                out.name = name;
+                out.text = text;
+                out.codes = v.codes;
+                out.frames = v.frames;
+                out.n_codebooks = model.cfg.num_codebooks;
+                out.sample_rate = sr;
+                if (!save_voice(dir + "/" + name + ".breeze", out))
+                    return fail(res, 500, "could not write the voice file");
+                v.saved = true;
+            }
             if (!m_voices.count(id) && m_order.size() >= max_voices) {
                 // saved voices are not evicted, they were asked for by name
                 for (size_t i = 0; i < m_order.size(); i++) {
@@ -165,17 +166,20 @@ void VoiceStore::add_routes(httplib::Server & svr, BreezeModel & model, MimiCode
         res.set_content(out + "]", "application/json");
     });
 
-    svr.Delete(R"(/v1/voices/(.+))", [&](const httplib::Request & req, httplib::Response & res) {
+    svr.Delete(R"(/v1/voices/(.+))", [&, dir](const httplib::Request & req, httplib::Response & res) {
         const std::string id = req.matches[1];
         std::lock_guard<std::mutex> vg(m_mutex);
         auto it = m_voices.find(id);
         if (it == m_voices.end()) return fail(res, 404, "unknown voice_id");
-        // the file stays put, deleting one over http would be a nasty way to lose a voice
-        const bool saved = it->second.saved;
+        if (it->second.saved) {
+            std::error_code ec;
+            std::filesystem::remove(std::filesystem::path(dir) / (id + ".breeze"), ec);
+            if (ec) return fail(res, 500, "could not delete the voice file");
+        }
         m_voices.erase(it);
         m_order.erase(std::remove(m_order.begin(), m_order.end(), id), m_order.end());
-        res.set_content(std::string("{\"deleted\":\"") + id + "\",\"file_kept\":" +
-                        (saved ? "true" : "false") + "}", "application/json");
+        res.set_content(std::string("{\"deleted\":\"") + json_escape(id) +
+                        "\",\"file_kept\":false}", "application/json");
     });
 }
 

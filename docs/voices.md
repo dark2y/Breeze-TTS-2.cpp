@@ -101,10 +101,10 @@ This one does not load the model, so it returns immediately.
 [{"id":"harbour","frames":67,"seconds":5.36,"encode_ms":0,"saved":true,"ref_text":"..."}]
 ```
 
-`DELETE /v1/voices/<id>` drops a voice from memory and answers with
-`{"deleted":"harbour","file_kept":true}`. It deliberately does **not** delete the
-file, so a saved voice returns on the next restart. Removing a voice for good
-means deleting the `.breeze` file yourself.
+`DELETE /v1/voices/<id>` removes a voice from memory and deletes its `.breeze`
+file if it was saved. It answers with `{"deleted":"harbour","file_kept":false}`.
+If the file cannot be deleted, the server returns an error and keeps the voice
+in memory. A file that is already missing is treated as deleted.
 
 ## The `.breeze` file
 

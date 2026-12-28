@@ -11,7 +11,7 @@ rather than waiting for the whole clip.
 | `POST /v1/audio/convert` | Respeak a recording in another voice, see [voice-conversion.md](voice-conversion.md) |
 | `POST /v1/voices` | Register or save a reference voice, see [voices.md](voices.md) |
 | `GET /v1/voices` | List cached and saved voices |
-| `DELETE /v1/voices/<id>` | Drop a voice from memory |
+| `DELETE /v1/voices/<id>` | Delete a voice from memory and disk |
 
 A separate WebSocket listener handles incremental text, mid stream direction
 changes and interruption. It is documented in [websocket.md](websocket.md).

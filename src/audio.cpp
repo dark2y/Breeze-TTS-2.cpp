@@ -97,7 +97,7 @@ std::vector<uint8_t> wav_bytes(const std::vector<uint8_t> & pcm, int sr) {
     out.reserve(44 + pcm.size());
     auto w32 = [&](uint32_t v) { for (int i = 0; i < 4; i++) out.push_back((uint8_t) (v >> (i * 8))); };
     auto w16 = [&](uint16_t v) { for (int i = 0; i < 2; i++) out.push_back((uint8_t) (v >> (i * 8))); };
-    auto tag = [&](const char * s) { out.insert(out.end(), s, s + 4); };
+    auto tag = [&](const char * s) { for (int i = 0; i < 4; i++) out.push_back((uint8_t) s[i]); };
     tag("RIFF"); w32(riff); tag("WAVE");
     tag("fmt "); w32(16); w16(1); w16(1); w32(sr); w32(sr * 2); w16(2); w16(16);
     tag("data"); w32(data_len);
